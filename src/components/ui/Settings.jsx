@@ -4,7 +4,6 @@
 
 import { useState } from "react";
 import useTollStore from "../../store/store";
-import { EMAIL_COOLDOWN_MS } from "../../utils/constants";
 
 /**
  * Settings panel that slides in from the right.
@@ -39,16 +38,6 @@ export default function Settings({ isOpen, onClose }) {
     setEjsTemplateId(localTemplateId.trim());
     setEjsPublicKey(localPublicKey.trim());
   };
-
-  // Cooldown display
-  const cooldownRemaining = (() => {
-    if (!lastEmailSentAt) return null;
-    const remaining = EMAIL_COOLDOWN_MS - (Date.now() - new Date(lastEmailSentAt).getTime());
-    if (remaining <= 0) return null;
-    const h = Math.floor(remaining / 3600000);
-    const m = Math.floor((remaining % 3600000) / 60000);
-    return `${h}h ${m}m`;
-  })();
 
   const isConfigured = ejsServiceId && ejsTemplateId && ejsPublicKey && friendEmail;
 
@@ -99,11 +88,11 @@ export default function Settings({ isOpen, onClose }) {
           {/* Status indicator */}
           {isConfigured && (
             <div className="flex items-center gap-2 py-2 px-3 rounded border border-neutral-800/60 bg-neutral-900/40">
-              <span className={`w-1.5 h-1.5 rounded-full ${cooldownRemaining ? "bg-amber-500" : "bg-green-500"}`} />
+              <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
               <span className="text-[9px] font-mono text-neutral-400 tracking-wider">
-                {cooldownRemaining
-                  ? `Cooldown active — next alert in ${cooldownRemaining}`
-                  : "Ready to notify"}
+                {lastEmailSentAt
+                  ? `Active — notification sent on every smoke (last: ${new Date(lastEmailSentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`
+                  : "Active — notification sent on every smoke"}
               </span>
             </div>
           )}

@@ -14,8 +14,6 @@ export const TAR_PER_CIGARETTE_MG = 12;
 /** Duration (ms) the undo button remains available after logging (5 s per PRD) */
 export const UNDO_WINDOW_MS = 5000;
 
-/** Minimum gap (ms) between accountability emails — 6 hours */
-export const EMAIL_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 
 /** Severity escalates past this count, and again past 2× this count */
 export const SEVERITY_THRESHOLD = 5;

@@ -6,7 +6,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { STORAGE_KEY, UNDO_WINDOW_MS, EMAIL_COOLDOWN_MS } from "../utils/constants";
+import { STORAGE_KEY, UNDO_WINDOW_MS } from "../utils/constants";
 import { sendAccountabilityEmail } from "../utils/emailService";
 
 const useTollStore = create(
@@ -190,7 +190,7 @@ const useTollStore = create(
 
       /**
        * Called by the email timer (after the undo window closes).
-       * Checks cooldown then dispatches email.
+       * Dispatches accountability email on every smoke.
        */
       _triggerEmail: async () => {
         const state = get();
@@ -199,22 +199,6 @@ const useTollStore = create(
         // Guard: credentials must be configured
         if (!state.ejsServiceId || !state.ejsTemplateId || !state.ejsPublicKey || !state.friendEmail) {
           set({ emailStatus: "unconfigured", emailStatusMsg: "Set up email in ⚙ Settings." });
-          return;
-        }
-
-        // Guard: cooldown check
-        if (
-          state.lastEmailSentAt &&
-          Date.now() - new Date(state.lastEmailSentAt).getTime() < EMAIL_COOLDOWN_MS
-        ) {
-          const remainingMs =
-            EMAIL_COOLDOWN_MS - (Date.now() - new Date(state.lastEmailSentAt).getTime());
-          const remainingH = Math.floor(remainingMs / 3600000);
-          const remainingM = Math.floor((remainingMs % 3600000) / 60000);
-          set({
-            emailStatus: "cooldown",
-            emailStatusMsg: `Next alert in ${remainingH}h ${remainingM}m`,
-          });
           return;
         }
 

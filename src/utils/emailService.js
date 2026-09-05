@@ -6,8 +6,8 @@
 //
 // Call flow:
 //   store.increment()
-//     └─ after UNDO_WINDOW_MS → maybeSendEmail()
-//          └─ cooldown check → sendAccountabilityEmail()
+//     └─ after UNDO_WINDOW_MS → _triggerEmail()
+//          └─ sendAccountabilityEmail()
 // ─────────────────────────────────────────────────────────────
 
 import emailjs from "@emailjs/browser";
