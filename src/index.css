@@ -85,7 +85,7 @@
 }
 
 .receipt-printing {
-  animation: print var(--undo-window) steps(22, end) both;
+  animation: print var(--undo-window) steps(22, end) calc(-1 * var(--undo-elapsed)) both;
 }
 
 /* Time left to void, drawn along the bottom of the button */
@@ -97,7 +97,7 @@
 
 .undo-drain {
   transform-origin: left;
-  animation: drain var(--undo-window) linear both;
+  animation: drain var(--undo-window) linear calc(-1 * var(--undo-elapsed)) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

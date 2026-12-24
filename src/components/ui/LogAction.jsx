@@ -8,6 +8,7 @@ import useTollStore from "../../store/store";
 import { PRICE_PER_CIGARETTE, UNDO_WINDOW_MS, getSeverityTier } from "../../utils/constants";
 import { countOnDay, formatMoney } from "../../utils/format";
 import useNow from "../../utils/useNow";
+import useUndoElapsed from "../../utils/useUndoElapsed";
 
 /**
  * Log and Void share one button. Taps this soon after it changes are
@@ -24,6 +25,7 @@ export default function LogAction({ onOpenSettings }) {
   const lastLogged = useTollStore((s) => s.lastLogged);
   const increment = useTollStore((s) => s.increment);
   const undo = useTollStore((s) => s.undo);
+  const undoElapsed = useUndoElapsed();
 
   const swap = useRef({ canUndo, at: 0 });
   useEffect(() => {
@@ -53,7 +55,10 @@ export default function LogAction({ onOpenSettings }) {
             <span
               key={lastLogged}
               className="undo-drain absolute inset-x-0 bottom-0 h-1 bg-ink"
-              style={{ "--undo-window": `${UNDO_WINDOW_MS}ms` }}
+              style={{
+                "--undo-window": `${UNDO_WINDOW_MS}ms`,
+                "--undo-elapsed": `${undoElapsed}ms`,
+              }}
             />
           )}
         </button>

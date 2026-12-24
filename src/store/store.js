@@ -9,6 +9,20 @@ import { persist } from "zustand/middleware";
 import { STORAGE_KEY, UNDO_WINDOW_MS } from "../utils/constants";
 import { sendAccountabilityEmail } from "../utils/emailService";
 
+/** One tab sends at a time, so two open tabs can't both email the same log */
+const withEmailLock = (task) =>
+  navigator.locks ? navigator.locks.request("the-toll-email", task) : task();
+
+/** False once this log has been voided or emailed, in this tab or another */
+function isPendingInStorage(loggedAt) {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return !saved || JSON.parse(saved).state.pendingLog === loggedAt;
+  } catch {
+    return true; // storage is unavailable, so there are no other tabs to consult
+  }
+}
+
 const useTollStore = create(
   persist(
     (set, get) => ({
@@ -21,11 +35,16 @@ const useTollStore = create(
       lastLogged: null,
       /** Whether the user can currently undo the last action */
       canUndo: false,
+      /**
+       * ISO timestamp of a log that is still voidable or not yet emailed.
+       * Persisted, so closing the app early can't skip the email.
+       */
+      pendingLog: null,
 
       // ── Email settings (persisted) ─────────────────────────
-      /** Vidyanshi's email address */
+      /** Friend's email address */
       friendEmail: "",
-      /** Vidyanshi's name */
+      /** Friend's name */
       friendName: "Vidyanshi",
       /** Sarthak's email — gets a CC copy of every notification */
       myEmail: "",
@@ -54,7 +73,7 @@ const useTollStore = create(
 
       // ── Internal timers (NOT persisted) ───────────────────
       _undoTimerId: null,
-      _emailTimerId: null,
+      _statusTimerId: null,
 
       // ── Actions ────────────────────────────────────────────
 
@@ -67,44 +86,33 @@ const useTollStore = create(
       increment: () => {
         const now = new Date().toISOString();
 
-        // Cancel any outstanding timers from a previous increment
-        const { _undoTimerId, _emailTimerId } = get();
-        if (_undoTimerId) clearTimeout(_undoTimerId);
-        if (_emailTimerId) clearTimeout(_emailTimerId);
-
-        // Undo window timer
-        const undoTimerId = setTimeout(() => {
-          set({ canUndo: false, _undoTimerId: null });
-        }, UNDO_WINDOW_MS);
-
-        // Email timer — fires at the same moment the undo window closes.
-        // If undo() is called first, this timer is cancelled.
-        const emailTimerId = setTimeout(() => {
-          get()._triggerEmail();
-        }, UNDO_WINDOW_MS);
-
         set((state) => ({
           count: state.count + 1,
           history: [...state.history, now],
           lastLogged: now,
-          canUndo: true,
-          emailStatus: "pending",
-          emailStatusMsg: "Sending after undo window…",
-          _undoTimerId: undoTimerId,
-          _emailTimerId: emailTimerId,
+          pendingLog: now,
         }));
+        get()._openUndoWindow(now);
+      },
+
+      /**
+       * Pick up a log that was still pending when the app last closed.
+       * Inside its 5 seconds it can still be voided, after that it is emailed.
+       */
+      resumePendingLog: () => {
+        const { pendingLog } = get();
+        if (pendingLog) get()._openUndoWindow(pendingLog);
       },
 
       /**
        * Undo the most recent increment.
-       * Cancels both the undo expiry timer AND the pending email timer.
+       * Cancels the timer that would have settled and emailed it.
        */
       undo: () => {
-        const { canUndo, _undoTimerId, _emailTimerId } = get();
+        const { canUndo, _undoTimerId } = get();
         if (!canUndo) return;
 
-        if (_undoTimerId) clearTimeout(_undoTimerId);
-        if (_emailTimerId) clearTimeout(_emailTimerId);
+        clearTimeout(_undoTimerId);
 
         set((state) => {
           const newHistory = state.history.slice(0, -1);
@@ -115,12 +123,11 @@ const useTollStore = create(
               ? newHistory[newHistory.length - 1]
               : null,
             canUndo: false,
-            emailStatus: "idle",
-            emailStatusMsg: "",
+            pendingLog: null,
             _undoTimerId: null,
-            _emailTimerId: null,
           };
         });
+        get()._setEmailStatus("idle");
       },
 
       /**
@@ -128,20 +135,17 @@ const useTollStore = create(
        * Email settings are preserved (they're your config, not data).
        */
       reset: () => {
-        const { _undoTimerId, _emailTimerId } = get();
-        if (_undoTimerId) clearTimeout(_undoTimerId);
-        if (_emailTimerId) clearTimeout(_emailTimerId);
+        clearTimeout(get()._undoTimerId);
 
         set({
           count: 0,
           history: [],
           lastLogged: null,
           canUndo: false,
-          emailStatus: "idle",
-          emailStatusMsg: "",
+          pendingLog: null,
           _undoTimerId: null,
-          _emailTimerId: null,
         });
+        get()._setEmailStatus("idle");
       },
 
       // ── Email settings actions ─────────────────────────────
@@ -159,15 +163,16 @@ const useTollStore = create(
        */
       sendTestEmail: async () => {
         const state = get();
+        const { _setEmailStatus } = state;
         if (!state.ejsServiceId || !state.ejsTemplateId || !state.ejsPublicKey) {
-          set({ emailStatus: "error", emailStatusMsg: "EmailJS credentials not set." });
+          _setEmailStatus("error", "EmailJS credentials not set.");
           return;
         }
         if (!state.friendEmail) {
-          set({ emailStatus: "error", emailStatusMsg: "Friend's email not set." });
+          _setEmailStatus("error", "Friend's email not set.");
           return;
         }
-        set({ emailStatus: "sending", emailStatusMsg: "Sending test…" });
+        _setEmailStatus("sending", "Sending test…");
         try {
           await sendAccountabilityEmail({
             serviceId: state.ejsServiceId,
@@ -178,32 +183,78 @@ const useTollStore = create(
             myEmail: state.myEmail,
             totalCount: Math.max(state.count, 1),
             history: state.history,
+            loggedAt: new Date().toISOString(),
           });
-          set({ emailStatus: "sent", emailStatusMsg: "Test email sent! ✓" });
-          setTimeout(() => set({ emailStatus: "idle", emailStatusMsg: "" }), 4000);
+          _setEmailStatus("sent", "Test email sent", 4000);
         } catch (err) {
-          set({ emailStatus: "error", emailStatusMsg: err.message || "Send failed." });
+          _setEmailStatus("error", err.message || "Send failed.");
         }
       },
 
       // ── Internal ───────────────────────────────────────────
 
-      /**
-       * Called by the email timer (after the undo window closes).
-       * Dispatches accountability email on every smoke.
-       */
-      _triggerEmail: async () => {
+      /** Every status change goes through here, so an old fade can't clear a newer status */
+      _setEmailStatus: (emailStatus, emailStatusMsg = "", fadeAfterMs = 0) => {
+        clearTimeout(get()._statusTimerId);
+        set({
+          emailStatus,
+          emailStatusMsg,
+          _statusTimerId: fadeAfterMs
+            ? setTimeout(() => get()._setEmailStatus("idle"), fadeAfterMs)
+            : null,
+        });
+      },
+
+      /** Keep a log voidable for whatever is left of its window, then settle it */
+      _openUndoWindow: (loggedAt) => {
+        clearTimeout(get()._undoTimerId);
+
+        const elapsed = Math.max(0, Date.now() - new Date(loggedAt));
+        const remaining = UNDO_WINDOW_MS - elapsed;
+        if (remaining <= 0) {
+          get()._settle(loggedAt);
+          return;
+        }
+
+        get()._setEmailStatus("pending", "Sending after undo window…");
+        set({
+          canUndo: true,
+          _undoTimerId: setTimeout(() => get()._settle(loggedAt), remaining),
+        });
+      },
+
+      /** The undo window has closed: the log is final and the email goes out */
+      _settle: async (loggedAt) => {
+        // Another tab got there first, so take its data before writing ours
+        if (!isPendingInStorage(loggedAt)) await useTollStore.persist.rehydrate();
+        set({ canUndo: false, _undoTimerId: null });
+        await withEmailLock(() => get()._sendEmailFor(loggedAt));
+      },
+
+      /** Dispatches the accountability email for one log */
+      _sendEmailFor: async (loggedAt) => {
+        const { _setEmailStatus } = get();
+
+        if (!isPendingInStorage(loggedAt)) {
+          await useTollStore.persist.rehydrate();
+          _setEmailStatus("idle");
+          return;
+        }
+
         const state = get();
-        set({ _emailTimerId: null });
+        // A newer log may have replaced this one while it was sending
+        const clearPending = () =>
+          set((s) => (s.pendingLog === loggedAt ? { pendingLog: null } : {}));
 
         // Guard: credentials must be configured
         if (!state.ejsServiceId || !state.ejsTemplateId || !state.ejsPublicKey || !state.friendEmail) {
-          set({ emailStatus: "unconfigured", emailStatusMsg: "Set up email in ⚙ Settings." });
+          clearPending();
+          _setEmailStatus("unconfigured", "Set up email in Settings.");
           return;
         }
 
         // Send!
-        set({ emailStatus: "sending", emailStatusMsg: "Notifying Vidyanshi…" });
+        _setEmailStatus("sending", `Notifying ${state.friendName}…`);
         try {
           await sendAccountabilityEmail({
             serviceId: state.ejsServiceId,
@@ -214,24 +265,14 @@ const useTollStore = create(
             myEmail: state.myEmail,
             totalCount: state.count,
             history: state.history,
+            loggedAt,
           });
-          const sentAt = new Date().toISOString();
-          set({
-            lastEmailSentAt: sentAt,
-            emailStatus: "sent",
-            emailStatusMsg: "Vidyanshi has been notified 📧",
-          });
-          // Fade the badge after 8 seconds
-          setTimeout(
-            () => set({ emailStatus: "idle", emailStatusMsg: "" }),
-            8000
-          );
+          set({ lastEmailSentAt: new Date().toISOString() });
+          _setEmailStatus("sent", `${state.friendName} has been notified`, 8000);
         } catch (err) {
-          set({
-            emailStatus: "error",
-            emailStatusMsg: err.message || "Email failed to send.",
-          });
+          _setEmailStatus("error", err.message || "Email failed to send.");
         }
+        clearPending();
       },
     }),
     {
@@ -241,6 +282,7 @@ const useTollStore = create(
         count: state.count,
         history: state.history,
         lastLogged: state.lastLogged,
+        pendingLog: state.pendingLog,
         // Email settings & cooldown anchor
         friendEmail: state.friendEmail,
         friendName: state.friendName,

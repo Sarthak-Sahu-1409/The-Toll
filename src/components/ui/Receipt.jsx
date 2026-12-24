@@ -20,6 +20,7 @@ import {
   formatTime,
 } from "../../utils/format";
 import useNow from "../../utils/useNow";
+import useUndoElapsed from "../../utils/useUndoElapsed";
 
 /** Height of the newest entry — it feeds out of the slot by this much */
 const ENTRY_HEIGHT_PX = 124;
@@ -68,6 +69,7 @@ export default function Receipt() {
   const lastLogged = useTollStore((s) => s.lastLogged);
   const canUndo = useTollStore((s) => s.canUndo);
   const now = useNow();
+  const undoElapsed = useUndoElapsed();
 
   const minutesLost = count * MINUTES_LOST_PER_CIGARETTE;
   const smokedToday = countOnDay(history, now);
@@ -79,6 +81,7 @@ export default function Receipt() {
       style={{
         "--entry-height": `${ENTRY_HEIGHT_PX}px`,
         "--undo-window": `${UNDO_WINDOW_MS}ms`,
+        "--undo-elapsed": `${undoElapsed}ms`,
       }}
     >
       {/* Printer slot */}
