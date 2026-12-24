@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────────
 
 /** Price per cigarette in ₹ (INR) */
-export const PRICE_PER_CIGARETTE = 22;
+export const PRICE_PER_CIGARETTE = 25;
 
 /** Estimated minutes of life lost per cigarette (medical consensus ~11 min) */
 export const MINUTES_LOST_PER_CIGARETTE = 11;
