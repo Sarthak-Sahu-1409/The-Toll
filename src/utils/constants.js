@@ -15,18 +15,18 @@ export const TAR_PER_CIGARETTE_MG = 12;
 export const UNDO_WINDOW_MS = 5000;
 
 
-/** Severity escalates past this count, and again past 2× this count */
+/** Severity escalates past this many cigarettes in a day, and again past 2× this many */
 export const SEVERITY_THRESHOLD = 5;
 
 /** Default gravity vector (downward — butts always fall into the tray) */
 export const GRAVITY_NORMAL = [0, -9.81, 0];
 
 /**
- * Severity tier for a given count — shared by every widget that escalates
- * with the count so the thresholds never desync:
+ * Severity tier for today's count — shared by every widget that escalates
+ * through the day so the thresholds never desync:
  *  "low"  — count ≤ SEVERITY_THRESHOLD
  *  "med"  — count > threshold (critical level active), up to threshold × 2
- *  "high" — count > threshold × 2 (danger meter and severity arc pinned)
+ *  "high" — count > threshold × 2 (danger meter pinned)
  */
 export const getSeverityTier = (count) =>
   count > SEVERITY_THRESHOLD * 2
