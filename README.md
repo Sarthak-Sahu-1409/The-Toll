@@ -45,14 +45,14 @@ A cigarette tracker for someone trying to quit. Every cigarette prints a bill, a
 
 ## Set up the email
 
-<img src="docs/screenshots/phone-settings.png" width="250" align="right" alt="The email settings screen">
-
 The app works without this. To have a friend told about every cigarette:
 
 1. Create an account at [emailjs.com](https://www.emailjs.com) and connect your email.
 2. Create a template using the fields below.
 3. In the app, open settings at the top right. Add your friend's name and email, and paste in your Service ID, Template ID and public key.
 4. Press **Send test email**. This sends a real message that reads like a logged cigarette, so use your own address as the friend's the first time.
+
+<img src="docs/screenshots/phone-settings.png" width="250" alt="The email settings screen">
 
 | Template field | Value |
 | --- | --- |
@@ -64,8 +64,6 @@ The app works without this. To have a friend told about every cigarette:
 Variables: `{{to_name}}`, `{{message}}`, `{{count_today}}`, `{{ordinal_today}}`, `{{total_count}}`, `{{money_burned}}`, `{{minutes_lost}}`, `{{tar_display}}`, `{{session_date}}`
 
 If you close the app before the 5 seconds are up, the email goes out the next time you open it.
-
-<br clear="right">
 
 ## Your data
 
