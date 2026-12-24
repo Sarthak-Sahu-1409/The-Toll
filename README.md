@@ -52,7 +52,7 @@ The app works without this. To have a friend told about every cigarette:
 3. In the app, open settings at the top right. Add your friend's name and email, and paste in your Service ID, Template ID and public key.
 4. Press **Send test email**. This sends a real message that reads like a logged cigarette, so use your own address as the friend's the first time.
 
-<img src="docs/screenshots/phone-settings.png" width="250" alt="The email settings screen">
+![The email settings panel open beside the receipt](docs/screenshots/desktop-settings.png)
 
 | Template field | Value |
 | --- | --- |
